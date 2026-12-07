@@ -1,0 +1,111 @@
+:root {
+  --paper: #f6f1e7;
+  --card: #fffdf8;
+  --ink: #1d2433;
+  --muted: #6b7180;
+  --line: #ddd5c4;
+  --accent: #d6452f;
+  --accent-ink: #fff;
+  --ok: #1f7a4d;
+  --ok-soft: #dff1e6;
+  --warn: #9a5b00;
+  --warn-soft: #fbecd0;
+  --gold: #d9a400;
+  --silver: #9aa3ad;
+  --bronze: #b5703a;
+  --radius: 14px;
+  --font: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--font);
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  font: inherit;
+  border: 0;
+  border-radius: 999px;
+  padding: .75em 1.4em;
+  font-weight: 700;
+  cursor: pointer;
+  background: var(--ink);
+  color: #fff;
+  transition: transform .08s ease, opacity .15s ease, background .15s ease;
+}
+button:active:not(:disabled) { transform: scale(.97); }
+button:disabled { opacity: .35; cursor: not-allowed; }
+button.primary { background: var(--accent); color: var(--accent-ink); }
+button.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
+button.small { padding: .45em .9em; font-size: .85em; }
+input[type=text] {
+  font: inherit;
+  width: 100%;
+  padding: .8em 1em;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+}
+input[type=text]:focus { outline: none; border-color: var(--ink); }
+.hidden { display: none !important; }
+.muted { color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+
+.brand {
+  font-weight: 900;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.brand b { color: var(--accent); }
+
+/* Herní karta s číslem */
+.number-card {
+  display: grid;
+  place-items: center;
+  background: var(--card);
+  border-radius: 18px;
+  box-shadow: 0 1px 0 var(--line), 0 10px 30px rgba(29, 36, 51, .12);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--ink);
+  position: relative;
+}
+.number-card.flip { animation: flip .45s ease-out; }
+@keyframes flip {
+  0% { transform: rotateY(90deg) scale(.9); opacity: .2; }
+  100% { transform: none; opacity: 1; }
+}
+
+.podium { display: flex; align-items: flex-end; justify-content: center; gap: 1.2rem; }
+.podium .step { text-align: center; }
+.podium .block {
+  border-radius: 14px 14px 0 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 900;
+}
+.podium .r1 .block { background: var(--gold); }
+.podium .r2 .block { background: var(--silver); }
+.podium .r3 .block { background: var(--bronze); }
+.podium .who { font-weight: 800; overflow-wrap: anywhere; }
+.podium .pts { color: var(--muted); font-weight: 700; }
+
+.conn {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  background: var(--warn-soft);
+  color: var(--warn);
+  padding: .4em 1em;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: .9rem;
+  z-index: 50;
+}

@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matematico – plátno učitele</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; font-size: clamp(14px, 1.15vw, 22px); }
+  header {
+    display: flex; align-items: center; gap: 1rem;
+    padding: .8rem 1.6rem;
+    border-bottom: 2px solid var(--line);
+  }
+  header .brand { font-size: 1.5rem; }
+  header .round { color: var(--muted); font-weight: 700; }
+  header .spacer { flex: 1; }
+  header .menu { position: relative; }
+  header .menu-list {
+    position: absolute; right: 0; top: calc(100% + 6px);
+    background: var(--card); border-radius: 12px; padding: .4rem;
+    box-shadow: 0 10px 30px rgba(0,0,0,.15); z-index: 10; min-width: 16rem;
+  }
+  header .menu-list button { display: block; width: 100%; text-align: left; background: transparent; color: var(--ink); border-radius: 8px; padding: .6em .9em; font-weight: 600; }
+  header .menu-list button:hover { background: var(--paper); }
+  main { flex: 1; display: flex; min-height: 0; }
+  section.view { flex: 1; display: flex; min-height: 0; padding: 2vh 2.5vw; gap: 3vw; }
+
+  /* ---------- registrace */
+  #lobby .join { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2vh; }
+  #lobby .join h2 { margin: 0; font-size: 2.2rem; }
+  #qr { width: min(58vh, 38vw); aspect-ratio: 1; background: #fff; border-radius: 18px; padding: 1vh; box-shadow: 0 10px 30px rgba(29,36,51,.12); }
+  #qr svg { width: 100%; height: 100%; display: block; }
+  #joinUrl { font-size: 1.9rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  #urlPick { font: inherit; padding: .3em .6em; border-radius: 8px; border: 2px solid var(--line); background: #fff; }
+  #lobby .people { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .count { font-size: 5rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  .count small { font-size: 1.6rem; font-weight: 700; color: var(--muted); margin-left: .4rem; }
+  .chips { flex: 1; overflow: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: .5rem; margin: 1.5vh 0; padding-right: .5rem; }
+  .chip {
+    background: var(--card); border: 2px solid var(--line); border-radius: 999px;
+    padding: .3em .9em; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: .4em;
+    animation: pop .25s ease-out;
+  }
+  .chip:hover { border-color: var(--accent); }
+  .chip.notready { opacity: .45; border-style: dashed; }
+  .chip.offline::after { content: "●"; color: #c9c2b2; font-size: .7em; }
+  .chip.wait { border-color: var(--warn); background: var(--warn-soft); }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } }
+  .actions { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+  .actions .hint { color: var(--muted); }
+  .big { font-size: 1.6rem; padding: .7em 1.8em; }
+
+  /* ---------- hra */
+  #play { flex-direction: column; align-items: stretch; gap: 2vh; }
+  #play .stage { flex: 1; display: flex; gap: 4vw; align-items: center; justify-content: center; min-height: 0; }
+  #play .number-card { width: min(52vh, 34vw); aspect-ratio: 5 / 7; font-size: min(30vh, 20vw); }
+  #play .number-card .idx { position: absolute; top: 4%; left: 7%; font-size: 1.6rem; color: var(--muted); font-weight: 800; }
+  #play .side { flex: 0 1 34rem; display: flex; flex-direction: column; gap: 2.2vh; }
+  .progress { height: 1.6rem; background: #e9e2d3; border-radius: 999px; overflow: hidden; }
+  .progress > div { height: 100%; background: var(--ink); width: 0; transition: width .3s ease; }
+  .progress.done > div { background: var(--ok); }
+  .placed { font-size: 2.6rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .placed small { font-size: 1.2rem; color: var(--muted); font-weight: 700; display: block; }
+  .status { font-size: 1.5rem; font-weight: 800; padding: .7em 1em; border-radius: 12px; }
+  .status.ok { background: var(--ok-soft); color: var(--ok); }
+  .status.wait { background: var(--warn-soft); color: var(--warn); }
+  .waiting { color: var(--muted); font-size: 1rem; }
+  .waiting b { color: var(--ink); }
+  .history { display: grid; grid-template-columns: repeat(25, 1fr); gap: .35rem; }
+  .history div {
+    aspect-ratio: 3/4; border-radius: 6px; display: grid; place-items: center;
+    font-weight: 800; font-variant-numeric: tabular-nums; font-size: 1.15rem;
+    background: transparent; border: 2px dashed var(--line); color: transparent;
+  }
+  .history div.on { background: var(--card); border: 2px solid var(--line); color: var(--ink); }
+  .history div.cur { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .keys { color: var(--muted); font-size: .9rem; }
+
+  /* ---------- výsledky */
+  #results { flex-direction: column; align-items: center; justify-content: center; gap: 3vh; }
+  #results h2 { font-size: 3rem; margin: 0; }
+  #results .podium .block { width: min(16vw, 15rem); font-size: 4rem; }
+  #results .podium .r1 .block { height: 26vh; }
+  #results .podium .r2 .block { height: 18vh; }
+  #results .podium .r3 .block { height: 12vh; }
+  #results .podium .who { font-size: 2rem; margin-bottom: .2rem; }
+  #results .podium .pts { font-size: 1.6rem; margin-bottom: .8rem; }
+  #fullRank { max-height: 30vh; overflow: auto; columns: 3; column-gap: 3rem; font-size: 1.05rem; background: var(--card); padding: 1rem 1.5rem; border-radius: 12px; min-width: 50vw; }
+  #fullRank div { break-inside: avoid; display: flex; gap: .6em; }
+  #fullRank div span:first-child { width: 2.5em; text-align: right; color: var(--muted); }
+  #fullRank div span:last-child { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .footer-url { padding: .5rem 1.6rem; color: var(--muted); border-top: 2px solid var(--line); font-size: 1rem; display: flex; justify-content: space-between; }
+  .err { position: fixed; top: 1rem; left: 50%; transform: translateX(-50%); background: var(--accent); color: #fff; padding: .6em 1.2em; border-radius: 10px; font-weight: 700; z-index: 60; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Mate<b>matico</b></div>
+  <div class="round" id="roundLabel"></div>
+  <div class="spacer"></div>
+  <button class="ghost small" id="btnFull" title="Celá obrazovka (F)">⛶ Celá obrazovka</button>
+  <div class="menu">
+    <button class="ghost small" id="btnMenu">⋯</button>
+    <div class="menu-list hidden" id="menuList">
+      <button id="mLobby">Zrušit kolo a vrátit se k registraci</button>
+      <button id="mReset">Smazat všechny hráče (nová třída)</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- REGISTRACE -->
+  <section class="view hidden" id="lobby">
+    <div class="join">
+      <h2>Připoj se mobilem</h2>
+      <div id="qr"></div>
+      <div id="joinUrl"></div>
+      <select id="urlPick" class="hidden" title="Vyber síť, ve které jsou mobily studentů"></select>
+    </div>
+    <div class="people">
+      <div class="count num"><span id="lobbyCount">0</span><small id="lobbyCountLabel">hráčů připraveno</small></div>
+      <div class="muted" id="lobbySub">Kliknutím na jméno můžeš hráče odebrat.</div>
+      <div class="chips" id="lobbyChips"></div>
+      <div class="actions">
+        <button class="primary big" id="btnStart">Spustit hru</button>
+        <span class="hint" id="startHint"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- HRA -->
+  <section class="view hidden" id="play">
+    <div class="stage">
+      <div class="number-card" id="card"><span class="idx num" id="cardIdx"></span><span id="cardNum"></span></div>
+      <div class="side">
+        <div class="placed num"><span id="placedTxt"></span><small>hráčů má číslo umístěné</small></div>
+        <div class="progress" id="progress"><div></div></div>
+        <div class="status" id="status"></div>
+        <div class="actions">
+          <button class="primary big" id="btnDraw">Vylosovat další číslo</button>
+          <button class="ghost small hidden" id="btnForce"></button>
+        </div>
+        <div class="waiting" id="waiting"></div>
+        <div class="keys">Mezerník nebo Enter = další krok</div>
+      </div>
+    </div>
+    <div class="history" id="history"></div>
+  </section>
+
+  <!-- VÝSLEDKY -->
+  <section class="view hidden" id="results">
+    <h2 id="resTitle">Nejlepší hráči kola</h2>
+    <div class="podium" id="podium"></div>
+    <div class="actions">
+      <button class="primary big" id="btnNext">Další kolo</button>
+      <button class="ghost" id="btnRank">Celé pořadí</button>
+    </div>
+    <div id="fullRank" class="hidden"></div>
+  </section>
+</main>
+
+<div class="footer-url"><span id="footUrl"></span><span id="footInfo"></span></div>
+<div class="conn hidden" id="conn">Obnovuji spojení se serverem…</div>
+<div class="err hidden" id="err"></div>
+
+<script src="qr.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+let key = params.get('klic') || '';
+try { if (key) sessionStorage.setItem('mm-klic', key); else key = sessionStorage.getItem('mm-klic') || ''; } catch (e) {}
+
+let S = null;           // poslední stav ze serveru
+let lastDrawn = -1;
+let chosenUrl = null;
+let busy = false;
+
+function plural(n, one, few, many) { return n === 1 ? one : (n >= 2 && n <= 4 ? few : many); }
+
+function showError(msg) {
+  const e = $('err'); e.textContent = msg; e.classList.remove('hidden');
+  clearTimeout(showError.t); showError.t = setTimeout(() => e.classList.add('hidden'), 3500);
+}
+
+async function act(action, body) {
+  if (busy) return;
+  busy = true;
+  try {
+    const r = await fetch('/api/teacher/' + action, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Teacher-Key': key },
+      body: JSON.stringify(body || {}),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) showError(j.error || 'Akce se nepovedla.');
+  } catch (e) { showError('Server neodpovídá.'); }
+  finally { busy = false; }
+}
+
+// ---------- spojení
+function connect() {
+  if (!key) {
+    document.querySelector('main').innerHTML = '<section class="view"><div><h2>Chybí klíč učitele</h2><p>Otevři adresu, kterou vypsal server při spuštění (obsahuje <code>?klic=…</code>).</p></div></section>';
+    return;
+  }
+  const es = new EventSource('/events/teacher?klic=' + encodeURIComponent(key));
+  es.onmessage = ev => { $('conn').classList.add('hidden'); S = JSON.parse(ev.data); render(); };
+  es.onerror = () => { $('conn').classList.remove('hidden'); };
+}
+
+// ---------- vykreslení
+function render() {
+  const s = S;
+  $('roundLabel').textContent = s.round ? `${s.round}. kolo` : '';
+  for (const v of ['lobby', 'play', 'results']) $(v).classList.add('hidden');
+  if (s.phase === 'lobby') renderLobby(s);
+  else if (s.phase === 'playing') renderPlay(s);
+  else renderResults(s);
+  renderUrl(s);
+  $('footInfo').textContent = `${s.players} ${plural(s.players, 'hráč', 'hráči', 'hráčů')} připojeno · max. ${s.maxPlayers}`;
+}
+
+function renderUrl(s) {
+  const urls = s.joinUrls.slice();
+  // Když učitel neotevřel stránku přes localhost, adresa v prohlížeči je taky dobrá volba.
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && !urls.some(u => u.url === location.origin + '/')) {
+    urls.unshift({ label: 'tato adresa', url: location.origin + '/' });
+  }
+  if (!urls.length) { $('joinUrl').textContent = 'Počítač nemá síťovou adresu'; $('qr').innerHTML = ''; return; }
+  if (!chosenUrl || !urls.some(u => u.url === chosenUrl)) chosenUrl = urls[0].url;
+  const pick = $('urlPick');
+  if (urls.length > 1) {
+    const sig = urls.map(u => u.url).join('|');
+    if (pick.dataset.sig !== sig) {
+      pick.innerHTML = '';
+      for (const u of urls) { const o = document.createElement('option'); o.value = u.url; o.textContent = `${u.url}  (${u.label})`; pick.appendChild(o); }
+      pick.dataset.sig = sig;
+    }
+    pick.value = chosenUrl;
+    pick.classList.remove('hidden');
+  } else pick.classList.add('hidden');
+  if ($('qr').dataset.url !== chosenUrl) {
+    $('qr').innerHTML = QR.toSvg(chosenUrl, { dark: '#1d2433' });
+    $('qr').dataset.url = chosenUrl;
+  }
+  const short = chosenUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  $('joinUrl').textContent = short;
+  $('footUrl').textContent = 'Připojení: ' + short;
+}
+$('urlPick').addEventListener('change', e => { chosenUrl = e.target.value; render(); });
+
+function chip(p, cls) {
+  const c = document.createElement('span');
+  c.className = 'chip ' + (cls || '') + (p.online ? '' : ' offline');
+  c.textContent = p.name;
+  c.title = 'Kliknutím odebrat ze hry';
+  c.onclick = () => { if (confirm(`Odebrat hráče „${p.name}“ ze hry?`)) act('kick', { id: p.id }); };
+  return c;
+}
+
+function renderLobby(s) {
+  $('lobby').classList.remove('hidden');
+  const ready = s.list.filter(p => p.ready);
+  const notReady = s.list.filter(p => !p.ready);
+  $('lobbyCount').textContent = ready.length;
+  $('lobbyCountLabel').textContent = plural(ready.length, 'hráč připraven', 'hráči připraveni', 'hráčů připraveno');
+  $('lobbySub').textContent = notReady.length
+    ? `${notReady.length} ${plural(notReady.length, 'hráč ještě nepotvrdil', 'hráči ještě nepotvrdili', 'hráčů ještě nepotvrdilo')} další kolo (průsvitně). Kliknutím na jméno hráče odebereš.`
+    : 'Kliknutím na jméno můžeš hráče odebrat.';
+  const box = $('lobbyChips');
+  box.innerHTML = '';
+  ready.sort((a, b) => a.name.localeCompare(b.name, 'cs')).forEach(p => box.appendChild(chip(p)));
+  notReady.sort((a, b) => a.name.localeCompare(b.name, 'cs')).forEach(p => box.appendChild(chip(p, 'notready')));
+  $('btnStart').disabled = ready.length === 0;
+  $('startHint').textContent = ready.length === 0 ? 'Čekám na první hráče…' : 'Hráči, kteří se připojí později, se zapojí od dalšího kola.';
+}
+
+function renderPlay(s) {
+  $('play').classList.remove('hidden');
+  if (s.drawnCount !== lastDrawn) {
+    $('card').classList.remove('flip'); void $('card').offsetWidth; $('card').classList.add('flip');
+    lastDrawn = s.drawnCount;
+  }
+  $('cardNum').textContent = s.current;
+  $('cardIdx').textContent = `${s.drawnCount}/${s.total}`;
+  $('placedTxt').textContent = `${s.placed} / ${s.participants}`;
+  const pct = s.participants ? (s.placed / s.participants) * 100 : 0;
+  $('progress').firstElementChild.style.width = pct + '%';
+  $('progress').classList.toggle('done', s.allPlaced);
+
+  const last = s.drawnCount >= s.total;
+  const st = $('status');
+  if (s.allPlaced) {
+    st.className = 'status ok';
+    st.textContent = last ? 'Všichni umístili poslední číslo.' : 'Všichni umístili – můžeš vylosovat další číslo.';
+  } else {
+    st.className = 'status wait';
+    st.textContent = `Čekáme na ${s.participants - s.placed} ${plural(s.participants - s.placed, 'hráče', 'hráče', 'hráčů')}…`;
+  }
+  $('btnDraw').textContent = last ? 'Vyhodnotit' : 'Vylosovat další číslo';
+  $('btnDraw').disabled = !s.allPlaced;
+
+  const missing = s.list.filter(p => p.participant && p.placed === false);
+  const force = $('btnForce');
+  if (missing.length) {
+    force.classList.remove('hidden');
+    force.textContent = last ? 'Vyhodnotit i tak' : 'Losovat i tak';
+    force.title = 'Hráčům, kteří nestihli umístit, se číslo doplní do první volné buňky.';
+  } else force.classList.add('hidden');
+  const w = $('waiting');
+  w.innerHTML = '';
+  if (missing.length && missing.length <= 12) {
+    w.append('Ještě umisťují: ');
+    missing.forEach((p, i) => { const b = document.createElement('b'); b.textContent = p.name + (p.online ? '' : ' (offline)'); w.append(b); if (i < missing.length - 1) w.append(', '); });
+  } else if (missing.length) {
+    w.textContent = `Ještě umisťuje ${missing.length} hráčů.`;
+  }
+
+  const h = $('history');
+  if (h.children.length !== s.total) { h.innerHTML = ''; for (let i = 0; i < s.total; i++) h.appendChild(document.createElement('div')); }
+  for (let i = 0; i < s.total; i++) {
+    const d = h.children[i];
+    d.textContent = i < s.drawn.length ? s.drawn[i] : '';
+    d.className = i < s.drawn.length ? (i === s.drawn.length - 1 ? 'on cur' : 'on') : '';
+  }
+}
+
+function renderResults(s) {
+  $('results').classList.remove('hidden');
+  lastDrawn = -1;
+  const pod = $('podium');
+  pod.innerHTML = '';
+  const byRank = r => s.top.filter(t => t.rank === r);
+  // Pořadí na stupních: 2 – 1 – 3. Při shodě bodů sdílí hráči jeden stupeň.
+  const ranks = [...new Set(s.top.map(t => t.rank))].sort((a, b) => a - b);
+  const steps = ranks.map((r, i) => ({ r, place: i + 1, who: byRank(r) }));
+  const order = [steps[1], steps[0], steps[2]].filter(Boolean);
+  for (const st of order) {
+    const el = document.createElement('div');
+    el.className = 'step r' + Math.min(st.r, 3);
+    const who = document.createElement('div'); who.className = 'who'; who.textContent = st.who.map(w => w.name).join(', ');
+    const pts = document.createElement('div'); pts.className = 'pts num'; pts.textContent = st.who[0].score + ' bodů';
+    const blk = document.createElement('div'); blk.className = 'block'; blk.textContent = st.r + '.';
+    el.append(who, pts, blk);
+    pod.appendChild(el);
+  }
+  if (!steps.length) pod.textContent = 'V tomto kole nehrál nikdo.';
+  const fr = $('fullRank');
+  fr.innerHTML = '';
+  s.list.filter(p => p.participant && p.score !== null)
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'cs'))
+    .forEach((p, i, arr) => {
+      const rank = i > 0 && arr[i - 1].score === p.score ? '' : (i + 1) + '.';
+      const row = document.createElement('div');
+      for (const t of [rank, p.name, p.score]) { const sp = document.createElement('span'); sp.textContent = t; row.appendChild(sp); }
+      fr.appendChild(row);
+    });
+}
+
+// ---------- ovládání
+$('btnStart').onclick = () => act('start');
+$('btnDraw').onclick = () => act(S && S.drawnCount >= S.total ? 'finish' : 'draw');
+$('btnForce').onclick = () => {
+  const last = S.drawnCount >= S.total;
+  if (confirm(last ? 'Vyhodnotit kolo? Chybějícím hráčům se číslo doplní automaticky.' : 'Vylosovat další číslo? Chybějícím hráčům se aktuální číslo doplní automaticky.')) {
+    act(last ? 'finish' : 'draw', { force: true });
+  }
+};
+$('btnNext').onclick = () => act('lobby');
+$('btnRank').onclick = () => $('fullRank').classList.toggle('hidden');
+$('btnFull').onclick = toggleFull;
+$('btnMenu').onclick = e => { e.stopPropagation(); $('menuList').classList.toggle('hidden'); };
+document.addEventListener('click', () => $('menuList').classList.add('hidden'));
+$('mLobby').onclick = () => { if (confirm('Zrušit rozehrané kolo a vrátit se k registraci?')) act('lobby'); };
+$('mReset').onclick = () => { if (confirm('Opravdu odebrat všechny hráče? Studenti se budou muset přihlásit znovu.')) act('reset'); };
+
+function toggleFull() {
+  if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {});
+}
+
+document.addEventListener('keydown', e => {
+  if (!S || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === 'f' || e.key === 'F') { toggleFull(); return; }
+  if (e.key !== ' ' && e.key !== 'Enter') return;
+  e.preventDefault();
+  if (S.phase === 'lobby' && !$('btnStart').disabled) act('start');
+  else if (S.phase === 'playing' && S.allPlaced) $('btnDraw').click();
+  else if (S.phase === 'finished') act('lobby');
+});
+
+// Hostingy zdarma (např. Render) uspí server po 15 min bez příchozích požadavků.
+// Plátno proto každé 4 minuty pošle krátký požadavek, aby hra nezmizela v čekárně.
+setInterval(() => { fetch('/ping', { cache: 'no-store' }).catch(() => {}); }, 4 * 60 * 1000);
+
+connect();
+</script>
+</body>
+</html>

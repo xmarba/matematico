@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f1e7">
+<title>Matematico</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  body { min-height: 100svh; display: flex; flex-direction: column; font-size: 17px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: .7rem 1rem; }
+  header .brand { font-size: 1.15rem; }
+  header .me { font-weight: 700; color: var(--muted); max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  main { flex: 1; display: flex; flex-direction: column; padding: 0 1rem 1.2rem; max-width: 520px; width: 100%; margin: 0 auto; }
+  .panel { background: var(--card); border-radius: var(--radius); padding: 1.2rem; box-shadow: 0 1px 0 var(--line); }
+  h1 { font-size: 1.6rem; margin: .2rem 0 .6rem; }
+  p { line-height: 1.45; }
+  .center { text-align: center; }
+  .stack { display: flex; flex-direction: column; gap: .8rem; }
+  .msg { padding: .7em 1em; border-radius: 12px; font-weight: 700; }
+  .msg.err { background: #fde3de; color: #a22a17; }
+  .msg.info { background: var(--warn-soft); color: var(--warn); }
+  .msg.ok { background: var(--ok-soft); color: var(--ok); }
+  .wait-dots::after { content: ""; animation: dots 1.4s steps(4) infinite; }
+  @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+
+  /* hra */
+  .top { display: flex; align-items: center; gap: 1rem; margin: .2rem 0 .9rem; }
+  .top .number-card { width: 5.2rem; height: 7rem; font-size: 3.4rem; flex: 0 0 auto; }
+  .top .info { flex: 1; min-width: 0; }
+  .top .idx { color: var(--muted); font-weight: 700; }
+  .top .hint { font-weight: 800; font-size: 1.1rem; margin-top: .15rem; }
+  .top .hint.ok { color: var(--ok); }
+  .top .sub { color: var(--muted); font-size: .9rem; margin-top: .2rem; }
+  .grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+    width: 100%; touch-action: manipulation; user-select: none;
+  }
+  .cell {
+    aspect-ratio: 1; min-width: 0; min-height: 0;
+    border-radius: 10px; background: var(--card); border: 2px solid var(--line);
+    display: grid; place-items: center; font-size: clamp(1.4rem, 8vw, 2.3rem); font-weight: 900;
+    font-variant-numeric: tabular-nums; color: var(--ink); cursor: pointer; padding: 0;
+    transition: background .15s ease, border-color .15s ease, transform .08s ease;
+  }
+  .cell.empty.can { border-style: dashed; border-color: #b9ae96; }
+  .cell.empty.can:active { transform: scale(.94); background: #fff; }
+  .cell.empty:not(.can) { cursor: default; }
+  .cell.last { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .cell.auto { background: var(--warn-soft); }
+  .cell.hl { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .cell.diagmark { box-shadow: inset 0 0 0 2px rgba(214,69,47,.25); }
+
+  /* výsledky */
+  .score { font-size: 3.6rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  .score small { font-size: 1.2rem; color: var(--muted); font-weight: 700; }
+  .rank { font-weight: 800; font-size: 1.15rem; margin-top: .3rem; }
+  .figs { list-style: none; padding: 0; margin: .8rem 0 0; display: flex; flex-direction: column; gap: .35rem; }
+  .figs li { display: flex; justify-content: space-between; gap: .5rem; padding: .55em .8em; border-radius: 10px; background: var(--paper); cursor: pointer; }
+  .figs li.on { background: var(--accent); color: #fff; }
+  .figs li b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .podium { margin: .6rem 0 .2rem; gap: .5rem; }
+  .podium .step { flex: 1; min-width: 0; }
+  .podium .block { height: 3.4rem; font-size: 1.4rem; }
+  .podium .r1 .block { height: 4.6rem; }
+  .podium .r3 .block { height: 2.6rem; }
+  .podium .who { font-size: .95rem; }
+  .podium .pts { font-size: .85rem; margin-bottom: .3rem; }
+  .row { display: flex; gap: .6rem; flex-wrap: wrap; }
+  .row button { flex: 1; }
+  .linkish { background: none; color: var(--muted); padding: .4em; font-weight: 600; text-decoration: underline; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Mate<b>matico</b></div>
+  <div class="me" id="meName"></div>
+</header>
+<main>
+  <!-- PŘIHLÁŠENÍ -->
+  <section id="vJoin" class="hidden">
+    <div class="panel stack">
+      <h1>Vítej ve hře!</h1>
+      <div id="joinMsg" class="msg info hidden"></div>
+      <label for="nick">Tvoje přezdívka nebo jméno</label>
+      <input type="text" id="nick" maxlength="20" autocomplete="nickname" autocapitalize="words" enterkeyhint="go">
+      <div id="joinErr" class="msg err hidden"></div>
+      <button class="primary" id="btnJoin">Vstoupit do hry</button>
+      <p class="muted" style="margin:0;font-size:.9rem">Úkol: umísti 25 vylosovaných čísel (1–13) do tabulky 5 × 5 tak, aby v řádcích, sloupcích a uhlopříčkách vznikly co nejcennější figury.</p>
+    </div>
+  </section>
+
+  <!-- ČEKÁRNA -->
+  <section id="vLobby" class="hidden">
+    <div class="panel stack center">
+      <h1 id="lobbyTitle"></h1>
+      <p id="lobbyText"></p>
+      <button class="primary hidden" id="btnReady">Hrát další kolo</button>
+      <button class="linkish" id="btnLeave">Odejít ze hry</button>
+    </div>
+    <details class="panel" style="margin-top:1rem">
+      <summary><b>Bodování figur</b></summary>
+      <ul class="figs" style="cursor:default">
+        <li><span>dvojice</span><b>10</b></li>
+        <li><span>2 × dvojice</span><b>30</b></li>
+        <li><span>trojice</span><b>50</b></li>
+        <li><span>dvojice a trojice</span><b>80</b></li>
+        <li><span>čtveřice</span><b>100</b></li>
+        <li><span>postupka</span><b>100</b></li>
+        <li><span>postupka 9–13</span><b>110</b></li>
+        <li><span>1-1-1-13-13</span><b>110</b></li>
+        <li><span>1-1-13-13-13</span><b>110</b></li>
+        <li><span>figura v uhlopříčce</span><b>+10</b></li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- HRA -->
+  <section id="vPlay" class="hidden">
+    <div class="top">
+      <div class="number-card" id="card"><span id="cardNum"></span></div>
+      <div class="info">
+        <div class="idx num" id="idx"></div>
+        <div class="hint" id="hint"></div>
+        <div class="sub" id="sub"></div>
+      </div>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div id="autoMsg" class="msg info hidden" style="margin-top:.8rem"></div>
+  </section>
+
+  <!-- DIVÁK (kolo běží bez něj) -->
+  <section id="vWatch" class="hidden">
+    <div class="panel stack center">
+      <h1>Kolo už běží</h1>
+      <p>Zapojíš se v dalším kole. Zatím můžeš sledovat losování.</p>
+      <div class="number-card" style="width:6rem;height:8.4rem;font-size:4rem;margin:0 auto" id="watchCard"></div>
+      <div class="muted num" id="watchIdx"></div>
+    </div>
+  </section>
+
+  <!-- VÝSLEDEK -->
+  <section id="vResult" class="hidden">
+    <div class="panel stack">
+      <div class="center">
+        <div class="score num" id="score"></div>
+        <div class="rank" id="rank"></div>
+      </div>
+      <div class="grid" id="rgrid"></div>
+      <ul class="figs" id="figs"></ul>
+      <div class="muted" style="font-size:.85rem">Klepnutím na figuru ji zvýrazníš v tabulce.</div>
+    </div>
+    <div class="panel" style="margin-top:1rem">
+      <b>Nejlepší hráči kola</b>
+      <div class="podium" id="podium"></div>
+    </div>
+    <div class="stack" style="margin-top:1rem">
+      <button class="primary" id="btnAgain">Hrát další kolo</button>
+      <div class="msg ok hidden center" id="againOk">Jsi přihlášen do dalšího kola ✓</div>
+    </div>
+  </section>
+</main>
+<div class="conn hidden" id="conn">Obnovuji spojení…</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem('mm-player') || 'null'); } catch (e) { return null; } },
+  set(v) { try { localStorage.setItem('mm-player', JSON.stringify(v)); } catch (e) {} },
+  clear() { try { localStorage.removeItem('mm-player'); } catch (e) {} },
+};
+let me = store.get();      // {id, secret, name}
+let S = null;
+let es = null;
+let lastDrawn = -1;
+let sending = false;
+let highlight = null;      // index figury zvýrazněné ve výsledcích
+
+function plural(n, one, few, many) { return n === 1 ? one : (n >= 2 && n <= 4 ? few : many); }
+function show(id) {
+  for (const v of ['vJoin', 'vLobby', 'vPlay', 'vWatch', 'vResult']) $(v).classList.toggle('hidden', v !== id);
+}
+
+async function post(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Chyba spojení');
+  return j;
+}
+
+// ---------- přihlášení
+function showJoin(message) {
+  if (es) { es.close(); es = null; }
+  me = null; S = null;
+  $('meName').textContent = '';
+  show('vJoin');
+  $('joinMsg').textContent = message || '';
+  $('joinMsg').classList.toggle('hidden', !message);
+  setTimeout(() => $('nick').focus(), 50);
+}
+
+async function join() {
+  const name = $('nick').value.trim();
+  $('joinErr').classList.add('hidden');
+  if (name.length < 2) { $('joinErr').textContent = 'Napiš aspoň 2 znaky.'; $('joinErr').classList.remove('hidden'); return; }
+  $('btnJoin').disabled = true;
+  try {
+    me = await post('/api/join', { name });
+    store.set(me);
+    connect();
+  } catch (e) {
+    $('joinErr').textContent = e.message; $('joinErr').classList.remove('hidden');
+  } finally { $('btnJoin').disabled = false; }
+}
+$('btnJoin').onclick = join;
+$('nick').addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
+
+// ---------- spojení
+function connect() {
+  if (es) es.close();
+  $('meName').textContent = me.name;
+  es = new EventSource(`/events/player?id=${encodeURIComponent(me.id)}&secret=${encodeURIComponent(me.secret)}`);
+  es.onmessage = ev => { $('conn').classList.add('hidden'); S = JSON.parse(ev.data); render(); };
+  es.addEventListener('unknown', () => { store.clear(); showJoin('Hra byla na serveru spuštěna znovu. Přihlas se prosím ještě jednou.'); });
+  es.addEventListener('kicked', () => { store.clear(); showJoin('Učitel tě odebral ze hry. Můžeš se přihlásit znovu.'); });
+  es.onerror = () => { if (es) $('conn').classList.remove('hidden'); };
+}
+
+// ---------- vykreslení
+function render() {
+  const s = S, m = s.me;
+  $('meName').textContent = m.name;
+  if (s.phase === 'lobby') return renderLobby(s, m);
+  if (s.phase === 'playing') return m.participant ? renderPlay(s, m) : renderWatch(s);
+  return m.participant ? renderResult(s, m) : renderLobby(s, m);
+}
+
+function renderLobby(s, m) {
+  show('vLobby');
+  lastDrawn = -1; highlight = null;
+  if (m.ready) {
+    $('lobbyTitle').textContent = `Ahoj, ${m.name}!`;
+    $('lobbyText').innerHTML = '';
+    $('lobbyText').append('Jsi ve hře. Čekáme, až učitel spustí kolo');
+    const d = document.createElement('span'); d.className = 'wait-dots'; $('lobbyText').append(d);
+    $('lobbyText').append(document.createElement('br'), `Připraveno: ${s.ready} ${plural(s.ready, 'hráč', 'hráči', 'hráčů')}`);
+    $('btnReady').classList.add('hidden');
+  } else {
+    $('lobbyTitle').textContent = 'Chceš hrát další kolo?';
+    $('lobbyText').textContent = 'Potvrď, že hraješ i další kolo.';
+    $('btnReady').classList.remove('hidden');
+  }
+}
+
+function renderWatch(s) {
+  show('vWatch');
+  $('watchCard').textContent = s.current;
+  $('watchIdx').textContent = `${s.drawnCount}. číslo z ${s.total}`;
+}
+
+function renderPlay(s, m) {
+  show('vPlay');
+  if (s.drawnCount !== lastDrawn) {
+    const c = $('card'); c.classList.remove('flip'); void c.offsetWidth; c.classList.add('flip');
+    if (lastDrawn !== -1 && navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
+    lastDrawn = s.drawnCount;
+  }
+  $('cardNum').textContent = s.current;
+  $('idx').textContent = `${s.drawnCount}. číslo z ${s.total}`;
+  const can = !m.placedCurrent;
+  if (can) {
+    $('hint').textContent = 'Klepni do prázdného políčka';
+    $('hint').className = 'hint';
+    $('sub').textContent = `Umístěno: ${s.placed} / ${s.participants}`;
+  } else {
+    $('hint').textContent = s.allPlaced
+      ? (s.drawnCount >= s.total ? 'Hotovo! Čekáme na vyhodnocení' : 'Všichni umístili – učitel losuje')
+      : 'Umístěno ✓ Čekáme na ostatní';
+    $('hint').className = 'hint ok';
+    $('sub').textContent = `${s.placed} / ${s.participants} hráčů · klepnutím na tmavé políčko číslo vrátíš`;
+  }
+  const g = $('grid');
+  if (g.children.length !== 25) {
+    g.innerHTML = '';
+    for (let i = 0; i < 25; i++) {
+      const b = document.createElement('button');
+      b.className = 'cell';
+      b.dataset.i = i;
+      b.setAttribute('aria-label', `řádek ${Math.floor(i / 5) + 1}, sloupec ${i % 5 + 1}`);
+      b.onclick = () => tapCell(i);
+      g.appendChild(b);
+    }
+  }
+  for (let i = 0; i < 25; i++) {
+    const b = g.children[i], v = m.grid[i];
+    b.textContent = v === null ? '' : v;
+    let cls = 'cell';
+    if (v === null) cls += ' empty' + (can ? ' can' : '');
+    else if (i === m.lastCell && m.placedCurrent) cls += ' last';
+    b.className = cls;
+  }
+  const am = $('autoMsg');
+  if (m.autoPlaced > 0) {
+    am.textContent = `${m.autoPlaced}× ti číslo doplnil počítač do první volné buňky, protože jsi ho nestihl(a) umístit.`;
+    am.classList.remove('hidden');
+  } else am.classList.add('hidden');
+}
+
+async function tapCell(i) {
+  if (!S || sending || S.phase !== 'playing') return;
+  const m = S.me;
+  let path = null;
+  if (!m.placedCurrent && m.grid[i] === null) path = '/api/place';
+  else if (m.placedCurrent && i === m.lastCell) path = '/api/undo';
+  if (!path) return;
+  sending = true;
+  // Okamžitá odezva v rozhraní, server ji vzápětí potvrdí.
+  if (path === '/api/place') { m.grid[i] = S.current; m.lastCell = i; m.placedCurrent = true; }
+  else { m.grid[i] = null; m.lastCell = null; m.placedCurrent = false; }
+  renderPlay(S, m);
+  try { await post(path, { id: me.id, secret: me.secret, cell: i }); }
+  catch (e) { /* stav opraví další zpráva ze serveru */ }
+  finally { sending = false; }
+}
+
+function renderResult(s, m) {
+  show('vResult');
+  lastDrawn = -1;
+  $('score').innerHTML = '';
+  $('score').append(String(m.score));
+  const sm = document.createElement('small'); sm.textContent = ' bodů'; $('score').append(sm);
+  $('rank').textContent = `${m.rank}. místo z ${s.participants}`;
+  const g = $('rgrid');
+  g.innerHTML = '';
+  const hlCells = highlight !== null && m.items[highlight] ? m.items[highlight].cells : [];
+  for (let i = 0; i < 25; i++) {
+    const d = document.createElement('div');
+    d.className = 'cell' + (hlCells.includes(i) ? ' hl' : '');
+    d.style.cursor = 'default';
+    d.textContent = m.grid[i];
+    g.appendChild(d);
+  }
+  const f = $('figs');
+  f.innerHTML = '';
+  if (!m.items.length) { const li = document.createElement('li'); li.textContent = 'Tentokrát žádná figura. Příště to vyjde!'; f.appendChild(li); }
+  m.items.forEach((it, k) => {
+    const li = document.createElement('li');
+    if (k === highlight) li.className = 'on';
+    const a = document.createElement('span'); a.textContent = `${it.label}: ${it.name}${it.bonus ? ' (+10 uhlopříčka)' : ''}`;
+    const b = document.createElement('b'); b.textContent = it.points;
+    li.append(a, b);
+    li.onclick = () => { highlight = highlight === k ? null : k; renderResult(S, S.me); };
+    f.appendChild(li);
+  });
+  // stupně vítězů
+  const pod = $('podium');
+  pod.innerHTML = '';
+  const ranks = [...new Set(s.top.map(t => t.rank))].sort((a, b) => a - b);
+  const steps = ranks.map((r, i) => ({ r, place: i + 1, who: s.top.filter(t => t.rank === r) }));
+  for (const st of [steps[1], steps[0], steps[2]].filter(Boolean)) {
+    const el = document.createElement('div'); el.className = 'step r' + Math.min(st.r, 3);
+    const who = document.createElement('div'); who.className = 'who'; who.textContent = st.who.map(w => w.name).join(', ');
+    const pts = document.createElement('div'); pts.className = 'pts num'; pts.textContent = st.who[0].score + ' b.';
+    const blk = document.createElement('div'); blk.className = 'block'; blk.textContent = st.r + '.';
+    el.append(who, pts, blk); pod.appendChild(el);
+  }
+  $('btnAgain').classList.toggle('hidden', m.ready);
+  $('againOk').classList.toggle('hidden', !m.ready);
+}
+
+// ---------- tlačítka
+async function setReady() {
+  try { await post('/api/ready', { id: me.id, secret: me.secret, ready: true }); } catch (e) {}
+}
+$('btnReady').onclick = setReady;
+$('btnAgain').onclick = setReady;
+$('btnLeave').onclick = async () => {
+  if (!confirm('Opravdu odejít ze hry?')) return;
+  try { await post('/api/leave', { id: me.id, secret: me.secret }); } catch (e) {}
+  store.clear();
+  showJoin('Odhlásil(a) ses. Můžeš se kdykoliv vrátit.');
+};
+
+// Telefon po probuzení: EventSource se obnoví sám, jen zkontrolujeme, že běží.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && me && (!es || es.readyState === 2)) connect();
+});
+
+if (me && me.id) connect(); else showJoin();
+</script>
+</body>
+</html>
